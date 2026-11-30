@@ -193,4 +193,49 @@ describe("integration (stdio) — runComplianceSuite against the echo fixture", 
       "Tested 3 payloads against echo.message — no database error detected (0 rejected, 3 returned without it)",
     );
   }, 30_000);
+
+  it("resources-read: an EMPTY text field is content, not a missing one (the puppeteer console://logs shape)", async () => {
+    // @modelcontextprotocol/server-puppeteer lists one resource whose read
+    // returns { uri, mimeType: "text/plain", text: "" } -- legitimately
+    // empty before any navigation. The legacy runner's check used to test
+    // TRUTHINESS (`!c.text && !c.blob`), so text: "" read as MISSING and the
+    // spec-compliant server failed resources-read -- the false negative that
+    // made it grade below A. The spec test is "has a text or blob FIELD"
+    // (both strings), which is what the modern suite's
+    // validateResourceContents already applied. Fixture mirrors that shape.
+    const EMPTY_RESOURCE_SERVER = `
+import { createInterface } from "node:readline";
+const send = (o) => process.stdout.write(JSON.stringify(o) + "\\n");
+createInterface({ input: process.stdin }).on("line", (line) => {
+  let msg;
+  try { msg = JSON.parse(line); } catch { return; }
+  if (msg.id === undefined) return;
+  const reply = (result) => send({ jsonrpc: "2.0", id: msg.id, result });
+  switch (msg.method) {
+    case "initialize":
+      return reply({ protocolVersion: "2025-11-25", capabilities: { resources: {} }, serverInfo: { name: "empty-resource-fixture", version: "1" } });
+    case "ping":
+      return reply({});
+    case "resources/list":
+      return reply({ resources: [{ uri: "console://logs", name: "Browser console logs", mimeType: "text/plain" }] });
+    case "resources/read":
+      return reply({ contents: [{ uri: msg.params.uri, mimeType: "text/plain", text: "" }] });
+  }
+  send({ jsonrpc: "2.0", id: msg.id, error: { code: -32601, message: "Method not found: " + msg.method } });
+});
+`;
+    const emptyPath = join(tmpdir(), `mcp-compliance-empty-res-${Date.now()}.mjs`);
+    writeFileSync(emptyPath, EMPTY_RESOURCE_SERVER, "utf8");
+    try {
+      const report = await runComplianceSuite(
+        { type: "stdio", command: process.execPath, args: [emptyPath] },
+        { timeout: 5000, only: ["resources-list", "resources-read"] },
+      );
+      const byId = new Map(report.tests.map((t) => [t.id, t]));
+      expect(byId.get("resources-read")?.passed).toBe(true);
+      expect(byId.get("resources-read")?.details).toBe("Read 1 content item(s) from console://logs");
+    } finally {
+      rmSync(emptyPath, { force: true });
+    }
+  }, 30_000);
 });

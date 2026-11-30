@@ -3753,7 +3753,19 @@ export async function runComplianceSuite(
             const issues: string[] = [];
             for (const c of contents) {
               if (!c.uri) issues.push("Content item missing uri");
-              if (!c.text && !c.blob) issues.push(`Content item for ${c.uri || "?"} missing both text and blob`);
+              // The SPEC test is "has a text or blob FIELD" (both strings),
+              // not "non-empty": a resource whose content is legitimately
+              // empty (an un-populated console log, a placeholder) returns
+              // text: "" and complies. The truthy check read "" as MISSING
+              // and failed @modelcontextprotocol/server-puppeteer's
+              // console://logs resource -- the one false negative that made
+              // a spec-compliant server grade below A. Same rule the modern
+              // suite's validateResourceContents applies
+              // (checks/validators.ts: typeof c.text !== "string" &&
+              // typeof c.blob !== "string").
+              if (typeof c.text !== "string" && typeof c.blob !== "string") {
+                issues.push(`Content item for ${c.uri || "?"} missing both text and blob`);
+              }
             }
             if (issues.length > 0) return { passed: false, details: issues.join("; ") };
             return { passed: true, details: `Read ${contents.length} content item(s) from ${firstUri}` };
