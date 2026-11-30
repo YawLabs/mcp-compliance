@@ -9,6 +9,8 @@ out explicitly here.
 
 ## [Unreleased]
 
+## [0.21.4] — 2026-11-29
+
 ### Changed
 - **The oam floor moves from 0.20.2 to 0.22.0, the latest oam release.**
   Verified on the installed aarch64-pc-windows-msvc oam 0.22.0 through the
