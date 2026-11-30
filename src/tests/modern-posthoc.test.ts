@@ -357,23 +357,23 @@ describe("2026-07-28 post-hoc tests: hand-driven traffic over the clean fixture 
 });
 
 describe("2026-07-28 post-hoc tests: each check goes red under its fixture knob", () => {
-  it.each<Kind>([
-    "stdio",
-    "http",
-  ])("server-request-on-stream: transport-no-server-requests fails on %s", async (kind) => {
-    const results = await scanAfter(kind, ["server-request-on-stream"], (client) =>
-      fire(client, "tools/call", { name: "progress", arguments: {}, _meta: { progressToken: "p-1" } }),
-    );
-    const r = results["transport-no-server-requests"] as TestResult;
-    expect(r.passed).toBe(false);
-    expect(r.details).toMatch(
-      /server sent 1 JSON-RPC request on a response stream; first: roots\/list \(id "srv-1"\) during tools\/call/,
-    );
-    expectPassed(
-      results,
-      POSTHOC_IDS.filter((id) => id !== "transport-no-server-requests"),
-    );
-  });
+  it.each<Kind>(["stdio", "http"])(
+    "server-request-on-stream: transport-no-server-requests fails on %s",
+    async (kind) => {
+      const results = await scanAfter(kind, ["server-request-on-stream"], (client) =>
+        fire(client, "tools/call", { name: "progress", arguments: {}, _meta: { progressToken: "p-1" } }),
+      );
+      const r = results["transport-no-server-requests"] as TestResult;
+      expect(r.passed).toBe(false);
+      expect(r.details).toMatch(
+        /server sent 1 JSON-RPC request on a response stream; first: roots\/list \(id "srv-1"\) during tools\/call/,
+      );
+      expectPassed(
+        results,
+        POSTHOC_IDS.filter((id) => id !== "transport-no-server-requests"),
+      );
+    },
+  );
 
   it.each<Kind>(["stdio", "http"])("log-without-level: lifecycle-log-level-gating fails on %s", async (kind) => {
     const results = await scanAfter(kind, ["log-without-level"], (client) =>
@@ -650,21 +650,22 @@ describe("2026-07-28 post-hoc tests: error-id-echo and schema-wire-valid on tran
     );
   });
 
-  it.each([
-    -32700, -32600,
-  ])("a null-id %d on stdio answering a well-formed request FAILS error-id-echo", async (code) => {
-    const { results } = await scanRecording("stdio", (recorder) => {
-      recorder.recordSent({ id: 1000, method: "server/discover", params: {}, meta: undefined });
-      recorder.recordReceived({ jsonrpc: "2.0", id: null, error: { code, message: "cannot read" } });
-    });
-    const echo = results["error-id-echo"] as TestResult;
-    expect(echo.passed).toBe(false);
-    expect(echo.details).toBe(
-      "1 of 1 error response did not echo the request id; first: server/discover sent id 1000, reply carried null",
-    );
-    // A null id is modelled as omitted, which the schema allows: the wire check does not double-report it.
-    expect(results["schema-wire-valid"]?.passed, results["schema-wire-valid"]?.details).toBe(true);
-  });
+  it.each([-32700, -32600])(
+    "a null-id %d on stdio answering a well-formed request FAILS error-id-echo",
+    async (code) => {
+      const { results } = await scanRecording("stdio", (recorder) => {
+        recorder.recordSent({ id: 1000, method: "server/discover", params: {}, meta: undefined });
+        recorder.recordReceived({ jsonrpc: "2.0", id: null, error: { code, message: "cannot read" } });
+      });
+      const echo = results["error-id-echo"] as TestResult;
+      expect(echo.passed).toBe(false);
+      expect(echo.details).toBe(
+        "1 of 1 error response did not echo the request id; first: server/discover sent id 1000, reply carried null",
+      );
+      // A null id is modelled as omitted, which the schema allows: the wire check does not double-report it.
+      expect(results["schema-wire-valid"]?.passed, results["schema-wire-valid"]?.details).toBe(true);
+    },
+  );
 
   it("a null-id error answering a raw probe stays exempt", async () => {
     const { results } = await scanRecording("http", (recorder) => {
@@ -1212,20 +1213,21 @@ describe("2026-07-28 post-hoc tests: a request answered twice (its result plus a
     expect(echo.details).toBe(blame(1001));
   });
 
-  it.each(
-    ORDERS,
-  )("over a scripted stdio child after a closed listen stream and a request answered since, %s: FAILS, blamed on tools/list", async (order) => {
-    const { echo, recorder } = await overStdio(order, async (client) => {
-      await fire(client, "server/discover");
-      await openAndCloseListen(client);
-      await fire(client, "server/discover");
-      await fire(client, "tools/list");
-    });
-    // The close wrote notifications/cancelled for the listen, which ends it.
-    expect(recorder.sent.map((s) => s.id ?? s.method)).toEqual([1000, 1001, "notifications/cancelled", 1002, 1003]);
-    expect(echo.passed).toBe(false);
-    expect(echo.details).toBe(blame(1003));
-  });
+  it.each(ORDERS)(
+    "over a scripted stdio child after a closed listen stream and a request answered since, %s: FAILS, blamed on tools/list",
+    async (order) => {
+      const { echo, recorder } = await overStdio(order, async (client) => {
+        await fire(client, "server/discover");
+        await openAndCloseListen(client);
+        await fire(client, "server/discover");
+        await fire(client, "tools/list");
+      });
+      // The close wrote notifications/cancelled for the listen, which ends it.
+      expect(recorder.sent.map((s) => s.id ?? s.method)).toEqual([1000, 1001, "notifications/cancelled", 1002, 1003]);
+      expect(echo.passed).toBe(false);
+      expect(echo.details).toBe(blame(1003));
+    },
+  );
 
   it("over a scripted stdio child, result first right after a closed listen: the cancel is ruled out by tools/list's own answer and the listen by its cancel", async () => {
     // A real stdio run's shape (lifecycle-subscriptions-listen, then a
@@ -1255,37 +1257,39 @@ describe("2026-07-28 post-hoc tests: a request answered twice (its result plus a
     expect(echo.details).toBe(blame(1001));
   });
 
-  it.each(
-    ORDERS,
-  )("over HTTP SSE after a listen stream the client closed, %s: FAILS, blamed on tools/list, not the listen", async (order) => {
-    const { results, recorder } = await scanStub(twiceAnsweringHttp(order), async (client) => {
-      await fire(client, "server/discover");
-      await openAndCloseListen(client);
-      await fire(client, "tools/list");
-    });
-    // The listen was acknowledged, never answered by id, and closed before tools/list went out.
-    expect(recorder.sent.map((s) => s.id ?? s.method)).toEqual([1000, 1001, 1002]);
-    expect(recorder.received.map((r) => (r.message as { method?: string }).method)).toContain(
-      "notifications/subscriptions/acknowledged",
-    );
-    const echo = results["error-id-echo"] as TestResult;
-    expect(echo.passed).toBe(false);
-    expect(echo.details).toBe(blame(1002));
-  });
+  it.each(ORDERS)(
+    "over HTTP SSE after a listen stream the client closed, %s: FAILS, blamed on tools/list, not the listen",
+    async (order) => {
+      const { results, recorder } = await scanStub(twiceAnsweringHttp(order), async (client) => {
+        await fire(client, "server/discover");
+        await openAndCloseListen(client);
+        await fire(client, "tools/list");
+      });
+      // The listen was acknowledged, never answered by id, and closed before tools/list went out.
+      expect(recorder.sent.map((s) => s.id ?? s.method)).toEqual([1000, 1001, 1002]);
+      expect(recorder.received.map((r) => (r.message as { method?: string }).method)).toContain(
+        "notifications/subscriptions/acknowledged",
+      );
+      const echo = results["error-id-echo"] as TestResult;
+      expect(echo.passed).toBe(false);
+      expect(echo.details).toBe(blame(1002));
+    },
+  );
 
-  it.each(
-    ORDERS,
-  )("over HTTP SSE right after a client notification, %s: FAILS (an HTTP notification's body is never a recorded reply)", async (order) => {
-    const { results, recorder } = await scanStub(twiceAnsweringHttp(order), async (client) => {
-      await fire(client, "server/discover");
-      await client.notify("notifications/cancelled", { requestId: 999999 });
-      await fire(client, "tools/list");
-    });
-    expect(recorder.sent.map((s) => s.id ?? s.method)).toEqual([1000, "notifications/cancelled", 1001]);
-    const echo = results["error-id-echo"] as TestResult;
-    expect(echo.passed).toBe(false);
-    expect(echo.details).toBe(blame(1001));
-  });
+  it.each(ORDERS)(
+    "over HTTP SSE right after a client notification, %s: FAILS (an HTTP notification's body is never a recorded reply)",
+    async (order) => {
+      const { results, recorder } = await scanStub(twiceAnsweringHttp(order), async (client) => {
+        await fire(client, "server/discover");
+        await client.notify("notifications/cancelled", { requestId: 999999 });
+        await fire(client, "tools/list");
+      });
+      expect(recorder.sent.map((s) => s.id ?? s.method)).toEqual([1000, "notifications/cancelled", 1001]);
+      const echo = results["error-id-echo"] as TestResult;
+      expect(echo.passed).toBe(false);
+      expect(echo.details).toBe(blame(1001));
+    },
+  );
 
   /**
    * Sends the server holds open without a byte, so the client gives up on
@@ -1348,31 +1352,26 @@ describe("2026-07-28 post-hoc tests: a request answered twice (its result plus a
     };
   }
 
-  it.each(
-    GAVE_UP.flatMap((row) => ORDERS.map((order) => [row.label, order, row] as const)),
-  )("over HTTP SSE after %s the server never answered (the client gave up), %s: FAILS, blamed on tools/list", async (_label, order, {
-    send,
-    error,
-    holds,
-    sent,
-    blamed,
-  }) => {
-    const { results, recorder } = await scanStub(holdingThenTwiceAnsweringHttp(order, holds), async (client) => {
-      await fire(client, "server/discover");
-      await expect(send(client)).rejects.toThrow(error);
-      await fire(client, "tools/list");
-    });
-    expect(recorder.sent.map((s) => (s.raw !== undefined ? "raw probe" : (s.id ?? s.method)))).toEqual(sent);
-    expect(recorder.received.map((r) => (r.message as { id?: unknown }).id)).toEqual(
-      order === "result first" ? [1000, blamed, null] : [1000, null, blamed],
-    );
-    const echo = results["error-id-echo"] as TestResult;
-    expect(echo.passed, echo.details).toBe(false);
-    expect(echo.details).toBe(blame(blamed));
-    // Why: nothing came back on the send the client gave up on, so its exchange ends where it was sent.
-    const gaveUp = recorder.sent[1] as (typeof recorder.sent)[number];
-    expect(exchangeEndOf(gaveUp)).toBe(gaveUp.seq);
-  });
+  it.each(GAVE_UP.flatMap((row) => ORDERS.map((order) => [row.label, order, row] as const)))(
+    "over HTTP SSE after %s the server never answered (the client gave up), %s: FAILS, blamed on tools/list",
+    async (_label, order, { send, error, holds, sent, blamed }) => {
+      const { results, recorder } = await scanStub(holdingThenTwiceAnsweringHttp(order, holds), async (client) => {
+        await fire(client, "server/discover");
+        await expect(send(client)).rejects.toThrow(error);
+        await fire(client, "tools/list");
+      });
+      expect(recorder.sent.map((s) => (s.raw !== undefined ? "raw probe" : (s.id ?? s.method)))).toEqual(sent);
+      expect(recorder.received.map((r) => (r.message as { id?: unknown }).id)).toEqual(
+        order === "result first" ? [1000, blamed, null] : [1000, null, blamed],
+      );
+      const echo = results["error-id-echo"] as TestResult;
+      expect(echo.passed, echo.details).toBe(false);
+      expect(echo.details).toBe(blame(blamed));
+      // Why: nothing came back on the send the client gave up on, so its exchange ends where it was sent.
+      const gaveUp = recorder.sent[1] as (typeof recorder.sent)[number];
+      expect(exchangeEndOf(gaveUp)).toBe(gaveUp.seq);
+    },
+  );
 });
 
 describe("2026-07-28 post-hoc tests: the cancel a stdio stream's close() writes is recorded", () => {
@@ -1851,20 +1850,23 @@ describe("2026-07-28 post-hoc tests: result and error members that are not objec
       true,
       "no server messages to validate (1 non-JSON-RPC body on HTTP error responses not validated (HTTP 500 x1))",
     ],
-  ])("a jsonrpc 2.0 reply whose error member is a string %s: not counted by error-id-echo, judged by schema-wire-valid", async (_label, kind, statusCode, wirePassed, wireDetails) => {
-    const { results } = await scanRecording(kind, (recorder) => {
-      recorder.recordSent({ id: 1000, method: "server/discover", params: {}, meta: undefined });
-      recorder.recordReceived({ jsonrpc: "2.0", id: 1000, error: "boom" }, { statusCode });
-    });
-    const echo = results["error-id-echo"] as TestResult;
-    expect(echo.passed, echo.details).toBe(true);
-    expect(echo.details).toBe(
-      "no error responses to id-bearing requests recorded (exempt: 1 non-JSON-RPC error body not counted)",
-    );
-    const wire = results["schema-wire-valid"] as TestResult;
-    expect(wire.passed, wire.details).toBe(wirePassed);
-    expect(wire.details).toBe(wireDetails);
-  });
+  ])(
+    "a jsonrpc 2.0 reply whose error member is a string %s: not counted by error-id-echo, judged by schema-wire-valid",
+    async (_label, kind, statusCode, wirePassed, wireDetails) => {
+      const { results } = await scanRecording(kind, (recorder) => {
+        recorder.recordSent({ id: 1000, method: "server/discover", params: {}, meta: undefined });
+        recorder.recordReceived({ jsonrpc: "2.0", id: 1000, error: "boom" }, { statusCode });
+      });
+      const echo = results["error-id-echo"] as TestResult;
+      expect(echo.passed, echo.details).toBe(true);
+      expect(echo.details).toBe(
+        "no error responses to id-bearing requests recorded (exempt: 1 non-JSON-RPC error body not counted)",
+      );
+      const wire = results["schema-wire-valid"] as TestResult;
+      expect(wire.passed, wire.details).toBe(wirePassed);
+      expect(wire.details).toBe(wireDetails);
+    },
+  );
 });
 
 describe("2026-07-28 post-hoc tests: schema-wire-valid labels a notification by its own method", () => {

@@ -1071,42 +1071,38 @@ describe("resources/read of a listed resource against a stub", () => {
     },
   ];
 
-  it.each(cases)("$name", async ({
-    read,
-    readPassed = false,
-    readDetails,
-    cachingPassed = false,
-    cachingDetails,
-    warnings = [],
-  }) => {
-    const stub = await startListStub(
-      featureRoute({ resources: {} }, (method, msg) => {
-        if (method === "resources/list") {
-          return ok(msg.id, { resources: [{ uri: URI, name: "listed", mimeType: "text/plain" }] });
-        }
-        if (method === "resources/read" && msg.params?.uri === URI) return read(msg);
-        return undefined;
-      }),
-    );
-    try {
-      const report = await runModern(stub.url, { only: ["resources-read", "resources-read-caching"] });
-      expect(resultOf(report, "resources-read")).toMatchObject({
-        passed: readPassed,
-        required: true,
-        details: readDetails,
-      });
-      expect(resultOf(report, "resources-read-caching")).toMatchObject({
-        passed: cachingPassed,
-        required: true,
-        details: cachingDetails,
-      });
-      expect(report.warnings.filter((w) => w.startsWith("resources/read of the listed resource"))).toEqual(warnings);
-      // Both checks read the one response the read sent.
-      expect(stub.sent.filter((m) => m === "resources/read")).toHaveLength(1);
-    } finally {
-      await stub.close();
-    }
-  });
+  it.each(cases)(
+    "$name",
+    async ({ read, readPassed = false, readDetails, cachingPassed = false, cachingDetails, warnings = [] }) => {
+      const stub = await startListStub(
+        featureRoute({ resources: {} }, (method, msg) => {
+          if (method === "resources/list") {
+            return ok(msg.id, { resources: [{ uri: URI, name: "listed", mimeType: "text/plain" }] });
+          }
+          if (method === "resources/read" && msg.params?.uri === URI) return read(msg);
+          return undefined;
+        }),
+      );
+      try {
+        const report = await runModern(stub.url, { only: ["resources-read", "resources-read-caching"] });
+        expect(resultOf(report, "resources-read")).toMatchObject({
+          passed: readPassed,
+          required: true,
+          details: readDetails,
+        });
+        expect(resultOf(report, "resources-read-caching")).toMatchObject({
+          passed: cachingPassed,
+          required: true,
+          details: cachingDetails,
+        });
+        expect(report.warnings.filter((w) => w.startsWith("resources/read of the listed resource"))).toEqual(warnings);
+        // Both checks read the one response the read sent.
+        expect(stub.sent.filter((m) => m === "resources/read")).toHaveLength(1);
+      } finally {
+        await stub.close();
+      }
+    },
+  );
 });
 
 describe("prompts/get when every prompt has required arguments", () => {

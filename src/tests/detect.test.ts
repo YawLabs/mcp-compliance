@@ -1084,22 +1084,23 @@ describe("auth-gated server with a rejected --auth credential", () => {
     );
   }, 20_000);
 
-  it.each([
-    LEGACY_SPEC_VERSION,
-    MODERN_SPEC_VERSION,
-  ] as const)("pinned %s: the same first-position warning, worded for a pinned run", async (specVersion) => {
-    const report = await runComplianceSuite(http.target, {
-      timeout: 5000,
-      headers: WRONG,
-      specVersion,
-      only: [specVersion === MODERN_SPEC_VERSION ? "lifecycle-discover" : "lifecycle-init"],
-    });
-    expect(report.warnings[0]).toBe(
-      `Server at ${http.target} rejected the configured credential (the preflight carried an Authorization header and got HTTP 401), so the ${specVersion} grade below is not meaningful. Check the --auth value (or the -H "Authorization: ..." header): a 401 means the token is invalid or expired.`,
-    );
-    expectNoAutoNote(report);
-    expect(pinMismatch(report)).toBeUndefined();
-  }, 20_000);
+  it.each([LEGACY_SPEC_VERSION, MODERN_SPEC_VERSION] as const)(
+    "pinned %s: the same first-position warning, worded for a pinned run",
+    async (specVersion) => {
+      const report = await runComplianceSuite(http.target, {
+        timeout: 5000,
+        headers: WRONG,
+        specVersion,
+        only: [specVersion === MODERN_SPEC_VERSION ? "lifecycle-discover" : "lifecycle-init"],
+      });
+      expect(report.warnings[0]).toBe(
+        `Server at ${http.target} rejected the configured credential (the preflight carried an Authorization header and got HTTP 401), so the ${specVersion} grade below is not meaningful. Check the --auth value (or the -H "Authorization: ..." header): a 401 means the token is invalid or expired.`,
+      );
+      expectNoAutoNote(report);
+      expect(pinMismatch(report)).toBeUndefined();
+    },
+    20_000,
+  );
 
   it("a 403 (insufficient scope) names a missing scope or permission instead of an invalid token", async () => {
     // basic/authorization "Runtime Insufficient Scope Errors": 403 with a
@@ -1999,17 +2000,20 @@ describe("classifyDiscoverResponse", () => {
       "a 403 with a Bearer invalid_request challenge",
       withHeaders({}, 403, { "www-authenticate": 'Bearer realm="mcp", error="invalid_request"' }),
     ],
-  ])("%s with an Authorization header on the probe: the credential was rejected, and the reason does not say to pass --auth", (_name, response) => {
-    const d = classifyDiscoverResponse(response, { authorizationSent: true });
-    expect(d.version).toBe(LEGACY_SPEC_VERSION);
-    expect(d.eraUndetermined).toBe(true);
-    expect(d.reason).toBe(
-      `server/discover -> HTTP ${response.statusCode} (credential rejected -- check --auth); era not determinable, using 2025-11-25`,
-    );
-    expect(d.refusal?.kind).toBe("credential-rejected");
-    expect(d.refusal?.statusCode).toBe(response.statusCode);
-    expect(d.refusal?.authorizationSent).toBe(true);
-  });
+  ])(
+    "%s with an Authorization header on the probe: the credential was rejected, and the reason does not say to pass --auth",
+    (_name, response) => {
+      const d = classifyDiscoverResponse(response, { authorizationSent: true });
+      expect(d.version).toBe(LEGACY_SPEC_VERSION);
+      expect(d.eraUndetermined).toBe(true);
+      expect(d.reason).toBe(
+        `server/discover -> HTTP ${response.statusCode} (credential rejected -- check --auth); era not determinable, using 2025-11-25`,
+      );
+      expect(d.refusal?.kind).toBe("credential-rejected");
+      expect(d.refusal?.statusCode).toBe(response.statusCode);
+      expect(d.refusal?.authorizationSent).toBe(true);
+    },
+  );
 
   it.each([
     // The SDK's Host validation answering a tunnel hostname: 403, a JSON-RPC
@@ -2043,22 +2047,25 @@ describe("classifyDiscoverResponse", () => {
       withHeaders({}, 403, { "www-authenticate": 'DPoP error="insufficient_scope"' }),
       "forbidden -- Host/Origin validation, a gateway, or missing credentials",
     ],
-  ])("%s with an Authorization header on the probe: not called a credential rejection", (_name, response, noCredentialHint) => {
-    const d = classifyDiscoverResponse(response, { authorizationSent: true });
-    expect(d.version).toBe(LEGACY_SPEC_VERSION);
-    expect(d.eraUndetermined).toBe(true);
-    // Before: "(credential rejected -- check --auth)" for every 403.
-    expect(d.reason).toBe(
-      "server/discover -> HTTP 403 (forbidden -- Host/Origin validation, a gateway, or token permissions); era not determinable, using 2025-11-25",
-    );
-    expect(d.refusal?.kind).toBe("forbidden");
-    // Without the header, only a Bearer challenge keeps the --auth advice.
-    const noHeader = classifyDiscoverResponse(response);
-    expect(noHeader.reason).toBe(
-      `server/discover -> HTTP 403 (${noCredentialHint}); era not determinable, using 2025-11-25`,
-    );
-    expect(noHeader.refusal?.authorizationSent).toBe(false);
-  });
+  ])(
+    "%s with an Authorization header on the probe: not called a credential rejection",
+    (_name, response, noCredentialHint) => {
+      const d = classifyDiscoverResponse(response, { authorizationSent: true });
+      expect(d.version).toBe(LEGACY_SPEC_VERSION);
+      expect(d.eraUndetermined).toBe(true);
+      // Before: "(credential rejected -- check --auth)" for every 403.
+      expect(d.reason).toBe(
+        "server/discover -> HTTP 403 (forbidden -- Host/Origin validation, a gateway, or token permissions); era not determinable, using 2025-11-25",
+      );
+      expect(d.refusal?.kind).toBe("forbidden");
+      // Without the header, only a Bearer challenge keeps the --auth advice.
+      const noHeader = classifyDiscoverResponse(response);
+      expect(noHeader.reason).toBe(
+        `server/discover -> HTTP 403 (${noCredentialHint}); era not determinable, using 2025-11-25`,
+      );
+      expect(noHeader.refusal?.authorizationSent).toBe(false);
+    },
+  );
 
   it("authorizationSent changes only the auth reason: other shapes classify exactly as without it", () => {
     for (const shape of [

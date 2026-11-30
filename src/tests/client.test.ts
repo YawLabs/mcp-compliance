@@ -320,22 +320,25 @@ describe("exchangeEndOf: where a finished HTTP exchange ends in the recording", 
       (client) => client.stream("subscriptions/listen", { notifications: {} }, { timeout: HANG_TIMEOUT }),
       new RegExp(`stream timed out after ${HANG_TIMEOUT}ms`),
     ],
-  ])("%s the server never answers (not even headers) still ends when the client gives up: at the send itself", async (_label, send, error) => {
-    reply = (body) => {
-      // The warm-up rpc is answered; the send under test is held.
-      if (!body.includes('"id":1000')) return HANG;
-      const result = { jsonrpc: "2.0", id: 1000, result: { resultType: "complete" } };
-      return { status: 200, contentType: "application/json", body: JSON.stringify(result) };
-    };
-    const { client, recorder } = clientOver(createHttpTransport({ url: serverUrl }));
-    await client.rpc("server/discover", {});
-    await expect(send(client)).rejects.toThrow(error);
-    // Only the warm-up's reply came back.
-    expect(recorder.received.map((r) => r.seq)).toEqual([1]);
-    const gaveUp = recorder.sent[1] as (typeof recorder.sent)[number];
-    expect(gaveUp.seq).toBe(2);
-    expect(exchangeEndOf(gaveUp)).toBe(gaveUp.seq);
-  });
+  ])(
+    "%s the server never answers (not even headers) still ends when the client gives up: at the send itself",
+    async (_label, send, error) => {
+      reply = (body) => {
+        // The warm-up rpc is answered; the send under test is held.
+        if (!body.includes('"id":1000')) return HANG;
+        const result = { jsonrpc: "2.0", id: 1000, result: { resultType: "complete" } };
+        return { status: 200, contentType: "application/json", body: JSON.stringify(result) };
+      };
+      const { client, recorder } = clientOver(createHttpTransport({ url: serverUrl }));
+      await client.rpc("server/discover", {});
+      await expect(send(client)).rejects.toThrow(error);
+      // Only the warm-up's reply came back.
+      expect(recorder.received.map((r) => r.seq)).toEqual([1]);
+      const gaveUp = recorder.sent[1] as (typeof recorder.sent)[number];
+      expect(gaveUp.seq).toBe(2);
+      expect(exchangeEndOf(gaveUp)).toBe(gaveUp.seq);
+    },
+  );
 
   it("a stream ends when the caller closes it, not while its messages are still being read", async () => {
     const ack = { jsonrpc: "2.0", method: "notifications/subscriptions/acknowledged", params: {} };

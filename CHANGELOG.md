@@ -9,6 +9,38 @@ out explicitly here.
 
 ## [Unreleased]
 
+### Changed
+- **The oam floor moves from 0.20.2 to 0.22.0, the latest oam release.**
+  Verified on the installed aarch64-pc-windows-msvc oam 0.22.0 through the
+  launcher with `MCP_COMPLIANCE_RUNTIME=oam`: an MCP handshake on the `mcp`
+  subcommand listing both tools, with the launcher's child confirmed to be that
+  oam.exe, `mcp_compliance_explain` served, a stdio compliance run against the
+  bundled echo fixture that graded A (98, 43 of 45 passed, 6 skipped) and one
+  against the bundled 2026-07-28 fixture that graded A (100, 75 of 75 passed,
+  2 skipped), each with every verdict identical to the same run on Node; the
+  HTTP comparison in `src/tests/oam-runtime.integration.test.ts` passes on it
+  too. An oam from 0.20.2 to 0.21.2 is now passed over like any older one.
+  Nothing in the launcher or the CLI worked around what oam 0.21.0 to 0.22.0
+  fixed, so no code changes with the floor. oam 0.22.0 targets Node v26.13.1
+  and, like Node 26, prints DEP0190 when the stdio transport spawns a target
+  through the shell on Windows; the verdicts are unaffected.
+- The vendored 2026-07-28 wire schema is refreshed to upstream
+  `2bbace557bbf` (2026-11-24). The upstream changes since `aa8ce049` are
+  descriptions only, so validation is unchanged.
+- The `tools-call` recommendation (2026-07-28) now says to report missing or
+  invalid arguments as a tool execution error (`isError: true`), keeping
+  -32602 for an unknown tool or a malformed request, as the refreshed schema's
+  `InvalidParamsError` and the spec's tools page say. The check itself still
+  accepts either answer.
+- Dependencies: `undici` ^8.14.0; dev-only `@biomejs/biome` ^2.6.9 (config
+  migrated to `"preset": "recommended"`; its formatter rewraps some test files
+  and Markdown tables), `esbuild` ^0.28.2 (and the matching override),
+  `@types/node` ^25.9.12 and `tsx` ^4.23.15. `chalk` 6 and `commander` 15
+  need Node 22, above this package's `engines` (>=20), so they stay on 5 and
+  14. `@modelcontextprotocol/sdk` ^1.32.2 and `@modelcontextprotocol/server`
+  2.4.0 are already on Yaw MCP 1.1.18's line and the latest published.
+  `npm audit` reports no vulnerabilities.
+
 ## [0.21.3] — 2026-11-15
 
 ### Changed

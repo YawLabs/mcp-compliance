@@ -609,21 +609,25 @@ describe("2026-07-28 stdio tests: scripted misbehaviour (no fixture knob exists 
     ],
     // After a crash stdio-cancellation cannot even write its notification.
     ["answered by a crash", "crash" as const, "unknown method drew no response (server exited (code 1))", []],
-  ])("stdio-unknown-method-recovers fails when the unknown method itself is %s", async (_label, answer, details, after) => {
-    const fake = fakeStdio({
-      answer: (method, id, n, params) => (method === BOGUS_METHOD ? answer : conformant.answer(method, id, n, params)),
-    });
-    const ctx = makeContext(fake);
-    await runStdio(ctx);
-    const r = outcome(ctx, "stdio-unknown-method-recovers");
-    expect(r.passed).toBe(false);
-    expect(r.details).toBe(details);
-    // The verdict came at the unknown method: the check sent no follow-up discover of its own.
-    const methods = fake.calls.map(([m]) => m);
-    const bogusAt = methods.indexOf(BOGUS_METHOD);
-    expect(bogusAt).toBeGreaterThan(-1);
-    expect(methods.slice(bogusAt + 1)).toEqual(after);
-  });
+  ])(
+    "stdio-unknown-method-recovers fails when the unknown method itself is %s",
+    async (_label, answer, details, after) => {
+      const fake = fakeStdio({
+        answer: (method, id, n, params) =>
+          method === BOGUS_METHOD ? answer : conformant.answer(method, id, n, params),
+      });
+      const ctx = makeContext(fake);
+      await runStdio(ctx);
+      const r = outcome(ctx, "stdio-unknown-method-recovers");
+      expect(r.passed).toBe(false);
+      expect(r.details).toBe(details);
+      // The verdict came at the unknown method: the check sent no follow-up discover of its own.
+      const methods = fake.calls.map(([m]) => m);
+      const bogusAt = methods.indexOf(BOGUS_METHOD);
+      expect(bogusAt).toBeGreaterThan(-1);
+      expect(methods.slice(bogusAt + 1)).toEqual(after);
+    },
+  );
 
   it("stdio-unknown-method-recovers fails when server/discover right after the unknown method draws a JSON-RPC error (desynced)", async () => {
     let desynced = false;
@@ -652,21 +656,22 @@ describe("2026-07-28 stdio tests: scripted misbehaviour (no fixture knob exists 
     expect(outcome(ctx, "stdio-cancellation").passed, outcome(ctx, "stdio-cancellation").details).toBe(true);
   });
 
-  it.each([
-    -32600, -32000,
-  ])("stdio-unknown-method-recovers passes an unknown method answered %d, with a warning naming the code", async (code) => {
-    const fake = fakeStdio({ ...conformant, errorCode: (method) => (method === BOGUS_METHOD ? code : -32601) });
-    const ctx = makeContext(fake);
-    await runStdio(ctx);
-    const r = outcome(ctx, "stdio-unknown-method-recovers");
-    expect(r.passed, r.details).toBe(true);
-    expect(r.details).toBe(
-      `unknown method -> JSON-RPC error ${code}; server/discover answered afterwards on the same process`,
-    );
-    expect(ctx.harness.warnings).toEqual([
-      `stdio-unknown-method-recovers: unknown method drew JSON-RPC error ${code}; -32601 Method not found is the expected code.`,
-    ]);
-  });
+  it.each([-32600, -32000])(
+    "stdio-unknown-method-recovers passes an unknown method answered %d, with a warning naming the code",
+    async (code) => {
+      const fake = fakeStdio({ ...conformant, errorCode: (method) => (method === BOGUS_METHOD ? code : -32601) });
+      const ctx = makeContext(fake);
+      await runStdio(ctx);
+      const r = outcome(ctx, "stdio-unknown-method-recovers");
+      expect(r.passed, r.details).toBe(true);
+      expect(r.details).toBe(
+        `unknown method -> JSON-RPC error ${code}; server/discover answered afterwards on the same process`,
+      );
+      expect(ctx.harness.warnings).toEqual([
+        `stdio-unknown-method-recovers: unknown method drew JSON-RPC error ${code}; -32601 Method not found is the expected code.`,
+      ]);
+    },
+  );
 
   it("stdio-unknown-method-recovers names an error code that is not an integer as sent, never NaN", async () => {
     // Before: "unknown method -> JSON-RPC error NaN" for the string code, and
@@ -761,20 +766,23 @@ describe("2026-07-28 stdio tests: scripted misbehaviour (no fixture knob exists 
       true,
       "server/discover reproduced the CJK/emoji clientInfo name byte-for-byte",
     ],
-  ])("stdio-unicode with no tool decides on the envelope: a server that %s", async (_label, onProbe, passed, details) => {
-    const { fake, ctx } = envelopeFake(onProbe);
-    await runStdio(ctx);
-    const r = outcome(ctx, "stdio-unicode");
-    expect(r.passed, r.details).toBe(passed);
-    expect(r.details).toBe(details);
-    // The probe really rode in clientInfo.name, and no tools/call was made.
-    const methods = fake.calls.map(([m]) => m);
-    expect(methods).not.toContain("tools/call");
-    const probed = fake.calls.filter(([, params]) => JSON.stringify(params).includes(UNICODE_PROBE));
-    expect(probed.map(([m]) => m)).toEqual(["server/discover"]);
-    // The ASCII-named discovers are served in every variant: only the probe differs.
-    expect(outcome(ctx, "stdio-framing").passed, outcome(ctx, "stdio-framing").details).toBe(true);
-  });
+  ])(
+    "stdio-unicode with no tool decides on the envelope: a server that %s",
+    async (_label, onProbe, passed, details) => {
+      const { fake, ctx } = envelopeFake(onProbe);
+      await runStdio(ctx);
+      const r = outcome(ctx, "stdio-unicode");
+      expect(r.passed, r.details).toBe(passed);
+      expect(r.details).toBe(details);
+      // The probe really rode in clientInfo.name, and no tools/call was made.
+      const methods = fake.calls.map(([m]) => m);
+      expect(methods).not.toContain("tools/call");
+      const probed = fake.calls.filter(([, params]) => JSON.stringify(params).includes(UNICODE_PROBE));
+      expect(probed.map(([m]) => m)).toEqual(["server/discover"]);
+      // The ASCII-named discovers are served in every variant: only the probe differs.
+      expect(outcome(ctx, "stdio-framing").passed, outcome(ctx, "stdio-framing").details).toBe(true);
+    },
+  );
 
   it("stdio-unicode fails with the transport reason, not a harness Error:, when the tools/call probe is never answered", async () => {
     const fake = fakeStdio({
@@ -870,7 +878,8 @@ describe("2026-07-28 stdio-unicode: a JSON-RPC error on the tools/call probe, ov
     expect(unicode.passed).toBe(false);
     expect(unicode.details).toBe("tools/call get_time with a CJK/emoji argument -> -32700 parse error");
     const { call, envelope } = probesSent(ctx);
-    expect((call?.params as { arguments: unknown }).arguments).toEqual({
+    expect(call, "no tools/call was sent").toBeDefined();
+    expect((call?.params as { arguments: unknown } | undefined)?.arguments).toEqual({
       message: PROBE,
       text: PROBE,
       input: PROBE,
@@ -886,20 +895,23 @@ describe("2026-07-28 stdio-unicode: a JSON-RPC error on the tools/call probe, ov
   it.each([
     [-32602, "Invalid params: additional properties not allowed"],
     [-32601, "Tool not found"],
-  ])("a non-parse JSON-RPC error (%d) on the probe is noted and the envelope discover decides: PASS on a conformant server", async (code, message) => {
-    const ctx = await runAgainst(code, message);
-    const unicode = outcome(ctx, "stdio-unicode");
-    expect(unicode.passed, unicode.details).toBe(true);
-    expect(unicode.details).toBe(
-      `tools/call get_time rejected the probe (JSON-RPC error ${code}); envelope round-trip verified: server/discover accepted a request whose clientInfo name carries CJK/emoji (no echo path to compare byte-for-byte)`,
-    );
-    // The verdict came from the envelope: a discover carrying the probe went out after the rejected call.
-    const { call, envelope } = probesSent(ctx);
-    expect(call).toBeDefined();
-    expect(envelope).toHaveLength(1);
-    expect(envelope[0]?.seq).toBeGreaterThan(call?.seq as number);
-    for (const id of STDIO_IDS) expect(outcome(ctx, id).passed, `${id}: ${outcome(ctx, id).details}`).toBe(true);
-  });
+  ])(
+    "a non-parse JSON-RPC error (%d) on the probe is noted and the envelope discover decides: PASS on a conformant server",
+    async (code, message) => {
+      const ctx = await runAgainst(code, message);
+      const unicode = outcome(ctx, "stdio-unicode");
+      expect(unicode.passed, unicode.details).toBe(true);
+      expect(unicode.details).toBe(
+        `tools/call get_time rejected the probe (JSON-RPC error ${code}); envelope round-trip verified: server/discover accepted a request whose clientInfo name carries CJK/emoji (no echo path to compare byte-for-byte)`,
+      );
+      // The verdict came from the envelope: a discover carrying the probe went out after the rejected call.
+      const { call, envelope } = probesSent(ctx);
+      expect(call).toBeDefined();
+      expect(envelope).toHaveLength(1);
+      expect(envelope[0]?.seq).toBeGreaterThan(call?.seq as number);
+      for (const id of STDIO_IDS) expect(outcome(ctx, id).passed, `${id}: ${outcome(ctx, id).details}`).toBe(true);
+    },
+  );
 
   /**
    * A stdio child that serves ASCII traffic but crashes on the first line
@@ -944,21 +956,24 @@ describe("2026-07-28 stdio-unicode: a JSON-RPC error on the tools/call probe, ov
       {},
       "server/discover with a CJK/emoji clientInfo name got no reply (server exited (code 1))",
     ],
-  ])("a server that crashes on %s FAILS with a one-line ASCII reason, not a harness Error: carrying the stderr tail", async (_label, state, details) => {
-    const transport = createStdioTransport({ command: process.execPath, args: [crashOnNonAsciiChild()] });
-    try {
-      await awaitStdioReady(transport);
-      const ctx = makeContext(transport, state, CHILD_TIMEOUT);
-      await runStdio(ctx);
-      const unicode = outcome(ctx, "stdio-unicode");
-      expect(unicode.passed).toBe(false);
-      expect(unicode.details).toBe(details);
-      expect(unicode.details).toMatch(/^[\x20-\x7e]+$/);
-      // The ASCII framing burst before it was served: the probe is what killed the process.
-      expect(outcome(ctx, "stdio-framing").passed, outcome(ctx, "stdio-framing").details).toBe(true);
-      expect(transport.exited).toBe(true);
-    } finally {
-      await transport.close();
-    }
-  });
+  ])(
+    "a server that crashes on %s FAILS with a one-line ASCII reason, not a harness Error: carrying the stderr tail",
+    async (_label, state, details) => {
+      const transport = createStdioTransport({ command: process.execPath, args: [crashOnNonAsciiChild()] });
+      try {
+        await awaitStdioReady(transport);
+        const ctx = makeContext(transport, state, CHILD_TIMEOUT);
+        await runStdio(ctx);
+        const unicode = outcome(ctx, "stdio-unicode");
+        expect(unicode.passed).toBe(false);
+        expect(unicode.details).toBe(details);
+        expect(unicode.details).toMatch(/^[\x20-\x7e]+$/);
+        // The ASCII framing burst before it was served: the probe is what killed the process.
+        expect(outcome(ctx, "stdio-framing").passed, outcome(ctx, "stdio-framing").details).toBe(true);
+        expect(transport.exited).toBe(true);
+      } finally {
+        await transport.close();
+      }
+    },
+  );
 });

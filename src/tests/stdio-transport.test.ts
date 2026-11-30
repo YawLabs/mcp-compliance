@@ -479,38 +479,41 @@ describe("StdioTransport", () => {
       // Nothing pending: the failed write waits for the exit and names it.
       "stdio transport: server crashed with exit code 3 before completing the request",
     ],
-  ])("a %s whose 1 MB line the child exits partway through reading rejects with the exit diagnostic, and nothing is thrown uncaught", async (_, send, expected) => {
-    // A server that caps its input: it reads chunks (not readline, which
-    // takes the whole line first) and exits once 200 KB arrived, while the
-    // rest of the line is still being written. The write fails -- EPIPE on
-    // POSIX, EOF on Windows -- a moment before the child's exit is reported,
-    // and the stdin stream emits that failure as an 'error' event too.
-    const trap = trapUncaught();
-    try {
-      const { t } = await readyServer("partial-read-exit", [
-        "let read = 0;",
-        'process.stdin.on("data", (chunk) => { read += chunk.length; if (read > 200 * 1024) process.exit(3); });',
-        "setInterval(() => {}, 1000);",
-      ]);
-      const started = Date.now();
-      const failure = await send(t).then(
-        () => new Error("the write succeeded"),
-        (err: unknown) => err,
-      );
-      // Not a bare "write EPIPE" / "write EOF": the suites read this line as
-      // the server going away (security.ts STDIO_GONE) and quote it.
-      expect(firstLineOf(failure)).toBe(expected);
-      // Settled by the exit, not by the 20s request timeout.
-      expect(Date.now() - started).toBeLessThan(10_000);
-      expect(t.exited).toBe(true);
-      expect(t.exitCode).toBe(3);
-      // The stream's 'error' event is emitted on a later tick than the write callback.
-      await new Promise((r) => setTimeout(r, 100));
-      expect(trap.errors).toEqual([]);
-    } finally {
-      trap.release();
-    }
-  });
+  ])(
+    "a %s whose 1 MB line the child exits partway through reading rejects with the exit diagnostic, and nothing is thrown uncaught",
+    async (_, send, expected) => {
+      // A server that caps its input: it reads chunks (not readline, which
+      // takes the whole line first) and exits once 200 KB arrived, while the
+      // rest of the line is still being written. The write fails -- EPIPE on
+      // POSIX, EOF on Windows -- a moment before the child's exit is reported,
+      // and the stdin stream emits that failure as an 'error' event too.
+      const trap = trapUncaught();
+      try {
+        const { t } = await readyServer("partial-read-exit", [
+          "let read = 0;",
+          'process.stdin.on("data", (chunk) => { read += chunk.length; if (read > 200 * 1024) process.exit(3); });',
+          "setInterval(() => {}, 1000);",
+        ]);
+        const started = Date.now();
+        const failure = await send(t).then(
+          () => new Error("the write succeeded"),
+          (err: unknown) => err,
+        );
+        // Not a bare "write EPIPE" / "write EOF": the suites read this line as
+        // the server going away (security.ts STDIO_GONE) and quote it.
+        expect(firstLineOf(failure)).toBe(expected);
+        // Settled by the exit, not by the 20s request timeout.
+        expect(Date.now() - started).toBeLessThan(10_000);
+        expect(t.exited).toBe(true);
+        expect(t.exitCode).toBe(3);
+        // The stream's 'error' event is emitted on a later tick than the write callback.
+        await new Promise((r) => setTimeout(r, 100));
+        expect(trap.errors).toEqual([]);
+      } finally {
+        trap.release();
+      }
+    },
+  );
 
   it.skipIf(process.platform === "win32")(
     "a write to a child that closed its stdin but keeps running rejects as stdin closed once the exit wait runs out (POSIX)",
