@@ -12,9 +12,9 @@ difference is formatting (upstream ships CRLF + 4-space indent; this repo's
 Compatibility fixes (see the `JSONValue` patch in `schema-validator.ts`) are
 applied in memory at load time, never to the file.
 
-| File | Spec revision | Upstream path | Source commit |
-|---|---|---|---|
-| `mcp-2026-07-28.schema.json` | 2026-07-28 | `schema/2026-07-28/schema.json` | `aa8ce049f089f92618340190d4ece141f663310d` (modelcontextprotocol/modelcontextprotocol, 2026-09-08) |
+| File                         | Spec revision | Upstream path                   | Source commit                                                                                      |
+| ---------------------------- | ------------- | ------------------------------- | -------------------------------------------------------------------------------------------------- |
+| `mcp-2026-07-28.schema.json` | 2026-07-28    | `schema/2026-07-28/schema.json` | `2bbace557bbf2cb5d03d6f9b48905415cd7607b0` (modelcontextprotocol/modelcontextprotocol, 2026-11-24) |
 
 To refresh a file:
 
