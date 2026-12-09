@@ -59,8 +59,8 @@ describe("release.sh MCP Registry calls", () => {
   // token: mcp_login_fail says so, where a bare fail would blame the token.
   it("fails a first login through mcp_login_fail", () => {
     expect(releaseSh).toMatch(/^mcp_login_fail\(\) \{$/m);
-    expect(releaseSh).toMatch(/mcp_login_fail "mcp-publisher (OIDC )?login failed/);
-    expect(releaseSh).not.toMatch(/\bfail "mcp-publisher (OIDC )?login failed/);
+    expect(releaseSh).toMatch(/mcp_login_fail "mcp-publisher login failed/);
+    expect(releaseSh).not.toMatch(/\bfail "mcp-publisher login failed/);
     // The registry decides the namespace grant at login but refuses only at
     // publish, so a login failure that names a token scope blames something
     // that cannot cause it.
@@ -77,6 +77,25 @@ describe("release.sh MCP Registry calls", () => {
     expect(releaseSh).toContain("A 403 on publish is the registry refusing the io.github.YawLabs namespace");
   });
 
+  // Releases run end-to-end from the workstation; there is no CI mode to hand
+  // a publish off to, and none of its dead branches should come back.
+  it("has no CI mode: no IS_CI, release.yml hand-off, GITHUB_REF_NAME version or --provenance publish", () => {
+    expect(releaseSh).not.toMatch(
+      /IS_CI|release\.yml|GITHUB_REF_NAME|NODE_AUTH_TOKEN|--provenance|gh run (list|watch)|github-oidc/,
+    );
+    expect(releaseSh).not.toMatch(/github actions|oidc/i);
+    // The asset staging script wrote Actions step outputs for a workflow
+    // that does not exist.
+    const stage = readFileSync(fileURLToPath(new URL("../../scripts/stage-release-asset.mjs", import.meta.url)), "utf8");
+    expect(stage).not.toContain("GITHUB_OUTPUT");
+  });
+
+  // mcp-publisher does read MCP_GITHUB_TOKEN when -token is empty; a comment
+  // saying otherwise steers the next edit wrong.
+  it("does not claim mcp-publisher ignores MCP_GITHUB_TOKEN", () => {
+    expect(releaseSh).not.toMatch(/(ignores?|does not read|doesn't read)[^\n]*MCP_GITHUB_TOKEN/i);
+  });
+
   // The first mcp_bounded call sets the limit up; a flag inherited from the
   // environment must not stand in for that.
   it("sets the time limit up itself, whatever the environment carries", () => {
@@ -87,11 +106,10 @@ describe("release.sh MCP Registry calls", () => {
   // 401 "This type of token is not accepted" -- after npm and the GitHub
   // release. The interactive device-flow login cannot publish an org
   // namespace (403), so a classic PAT in MCP_REGISTRY_TOKEN is the one
-  // supported local route. CI logs in with OIDC and is not checked.
+  // supported route. Pre-flight checks it unconditionally: there is no CI
+  // mode that could skip it.
   it("the MCP Registry token must be a classic PAT, checked in pre-flight and again at step 6", () => {
-    const preflight = releaseSh.indexOf(
-      'if [ "$IS_CI" != "true" ] && [ -f server.json ]; then\n  resolve_registry_auth\n',
-    );
+    const preflight = releaseSh.indexOf("\nif [ -f server.json ]; then\n  resolve_registry_auth\n");
     expect(preflight, "pre-flight no longer resolves the registry credential").toBeGreaterThanOrEqual(0);
     expect(releaseSh.indexOf("resolve_registry_auth() {"), "called before it is defined").toBeLessThan(preflight);
     expect(preflight, "resolved after step 1").toBeLessThan(releaseSh.indexOf('step 1 "Test and lint"'));
@@ -99,7 +117,7 @@ describe("release.sh MCP Registry calls", () => {
     expect(releaseSh).toMatch(/^ {2}\[\[ "\$1" =~ \^ghp_\[A-Za-z0-9\]\+\$ \]\]$/m);
     // Re-resolved at step 6 (house rule: re-read at each step boundary).
     const step6 = releaseSh.indexOf('step 6 "Publish to MCP Registry"');
-    expect(releaseSh.indexOf("\n    resolve_registry_auth\n", step6), "step 6 does not re-resolve").toBeGreaterThan(
+    expect(releaseSh.indexOf("\n  resolve_registry_auth\n", step6), "step 6 does not re-resolve").toBeGreaterThan(
       step6,
     );
     // No gh-token fallback: it yields a refused credential.

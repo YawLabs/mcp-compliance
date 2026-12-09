@@ -33,10 +33,9 @@
  * install below passes `--force` for that reason and `--no-save` so the
  * workaround never leaks into package.json.
  *
- * Why it matters here specifically: this repo has no CI. Its GitHub Actions
- * workflows were removed in fe1185a (#62), there is no .github/workflows
- * directory, and Actions is disabled on the repository, so there is no runner
- * to arbitrate formatting later. Whatever this script reports is the ONLY lint
+ * Why it matters here specifically: this repo has no CI -- releases run
+ * end-to-end from the workstation -- so there is no runner to arbitrate
+ * formatting later. Whatever this script reports is the ONLY lint
  * signal that exists before `release.sh` publishes to npm from the workstation.
  *
  * Escape hatches, in case the platform assumption ages badly:
