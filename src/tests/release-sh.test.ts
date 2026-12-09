@@ -49,4 +49,33 @@ describe("release.sh MCP Registry calls", () => {
   it("sets the time limit up itself, whatever the environment carries", () => {
     expect(releaseSh).toMatch(/^MCP_TIMEOUT_READY=""$/m);
   });
+
+  // aws-mcp v2.7.6: `gh auth token` gave a gho_ token, the registry answered
+  // 401 "This type of token is not accepted" -- after npm and the GitHub
+  // release. The interactive device-flow login cannot publish an org
+  // namespace (403), so a classic PAT in MCP_REGISTRY_TOKEN is the one
+  // supported local route. CI logs in with OIDC and is not checked.
+  it("the MCP Registry token must be a classic PAT, checked in pre-flight and again at step 6", () => {
+    const preflight = releaseSh.indexOf(
+      'if [ "$IS_CI" != "true" ] && [ -f server.json ]; then\n  resolve_registry_auth\n',
+    );
+    expect(preflight, "pre-flight no longer resolves the registry credential").toBeGreaterThanOrEqual(0);
+    expect(releaseSh.indexOf("resolve_registry_auth() {"), "called before it is defined").toBeLessThan(preflight);
+    expect(preflight, "resolved after step 1").toBeLessThan(releaseSh.indexOf('step 1 "Test and lint"'));
+    expect(releaseSh).toMatch(/if ! registry_token_accepted "\$MCP_REGISTRY_LOGIN_TOKEN"; then/);
+    expect(releaseSh).toMatch(/^ {4}ghp_\*\) return 0 ;;$/m);
+    // Re-resolved at step 6 (house rule: re-read at each step boundary).
+    const step6 = releaseSh.indexOf('step 6 "Publish to MCP Registry"');
+    expect(releaseSh.indexOf("\n    resolve_registry_auth\n", step6), "step 6 does not re-resolve").toBeGreaterThan(
+      step6,
+    );
+    // No gh-token fallback: it yields a refused credential.
+    expect(releaseSh).not.toMatch(/=\$\(gh auth token/);
+    expect(releaseSh).not.toMatch(/MCP_REGISTRY_TOKEN:=/);
+    expect(releaseSh).not.toMatch(/^\s*MCP_REGISTRY_TOKEN=/m);
+    // Every PAT login, first and on retry, uses the checked token.
+    const logins = [...releaseSh.matchAll(/"\$MP" login github [^\n]*/g)].map((m) => m[0]);
+    expect(logins.length).toBe(2);
+    for (const login of logins) expect(login).toMatch(/login github -token "\$MCP_REGISTRY_LOGIN_TOKEN"/);
+  });
 });
