@@ -9,6 +9,11 @@ out explicitly here.
 
 ## [Unreleased]
 
+## [0.21.6] — 2026-12-09
+
+### Changed
+- chore(runtime): raise the oam floor to 0.23.1, verified on oam 0.23.1
+
 ## [0.21.4] — 2026-11-29
 
 ### Changed
