@@ -86,7 +86,10 @@ describe("release.sh MCP Registry calls", () => {
     expect(releaseSh).not.toMatch(/github actions|oidc/i);
     // The asset staging script wrote Actions step outputs for a workflow
     // that does not exist.
-    const stage = readFileSync(fileURLToPath(new URL("../../scripts/stage-release-asset.mjs", import.meta.url)), "utf8");
+    const stage = readFileSync(
+      fileURLToPath(new URL("../../scripts/stage-release-asset.mjs", import.meta.url)),
+      "utf8",
+    );
     expect(stage).not.toContain("GITHUB_OUTPUT");
   });
 
@@ -163,7 +166,7 @@ describe("release.sh MCP Registry calls", () => {
           `MP="${fake}"`,
           "MCP_TIMEOUT_READY=",
           `${login} >/dev/null`,
-          'echo "after=${MCP_GITHUB_TOKEN:-unset}"',
+          '[ -n "$MCP_GITHUB_TOKEN" ] && echo after=set || echo after=unset',
         ].join("\n");
         const result = spawnSync("bash", ["-c", script], {
           encoding: "utf-8",
