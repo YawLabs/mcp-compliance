@@ -368,9 +368,19 @@ describe("StdioTransport", () => {
       '  if (msg.method === "notifications/cancelled") send({ jsonrpc: "2.0", method: "notifications/test/cancel-seen", params: msg.params });',
     );
     const cancels: unknown[] = [];
+    // Resolves when the child reports the cancel: the test waits on that
+    // event, bounded only by the test timeout. (A 5000ms waitFor ran out
+    // under a loaded full-suite run.)
+    let cancelSeen!: () => void;
+    const firstCancel = new Promise<void>((resolve) => {
+      cancelSeen = resolve;
+    });
     t.onMessage((m) => {
       const msg = m as { method?: string; params?: unknown };
-      if (msg.method === "notifications/test/cancel-seen") cancels.push(msg.params);
+      if (msg.method === "notifications/test/cancel-seen") {
+        cancels.push(msg.params);
+        cancelSeen();
+      }
     });
     const nextId = createIdCounter(7100);
     const reported: unknown[] = [];
@@ -384,7 +394,8 @@ describe("StdioTransport", () => {
     expect(stream.exit).toBeUndefined();
     expect(reported).toEqual([]); // nothing composed on our behalf yet
     await stream.close();
-    await vi.waitFor(() => expect(cancels).toEqual([{ requestId: 7101 }]), { timeout: 5000, interval: 10 });
+    await firstCancel;
+    expect(cancels).toEqual([{ requestId: 7101 }]);
     // The cancel the transport wrote itself is reported through onSent, as written.
     expect(reported).toEqual([{ jsonrpc: "2.0", method: "notifications/cancelled", params: { requestId: 7101 } }]);
     // A second close() does not cancel twice.
@@ -427,12 +438,20 @@ describe("StdioTransport", () => {
     const t = spawn();
     // Answered first, so the child is up and reading stdin when EOF arrives.
     await t.request("ping", undefined, createIdCounter(600), { timeout: 5000 });
-    const started = Date.now();
-    await t.close();
-    const elapsed = Date.now() - started;
+    // Freeze the timers: close() bounds its EOF wait with a setTimeout, so
+    // with that timer unable to fire, close() can only resolve on the child's
+    // own exit. A close() that waited out the window would hang to the test
+    // timeout instead of passing, whatever the machine's load. (A wall-clock
+    // bound here failed under load: 1650ms against a 1500ms limit.)
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      await t.close();
+    } finally {
+      vi.useRealTimers();
+    }
     expect(t.exited).toBe(true);
-    // Termination starts only 2000ms after EOF; the echo fixture exits on EOF in tens of ms.
-    expect(elapsed).toBeLessThan(1500);
+    // It exited on EOF by itself (code 0), not through a forced kill.
+    expect(t.exitCode).toBe(0);
   });
 
   /**
