@@ -508,7 +508,11 @@ fi
 # reports success, but origin's tag stays at the old SHA -- and the later
 # `gh release create` step then creates a GitHub release linked to that
 # stale commit while npm carries the new one.
-ORIGIN_TAG_SHA=$(git ls-remote --tags origin "refs/tags/v${VERSION}" 2>/dev/null | awk '{print $1}')
+# A failed ls-remote must stop the run with a reason: under pipefail it
+# would otherwise end it through the ERR trap with none, and swallowing the
+# failure would skip this check exactly when origin cannot be read.
+ORIGIN_TAG_SHA=$(git ls-remote --tags origin "refs/tags/v${VERSION}" 2>/dev/null | awk '{print $1}') \
+  || fail "git ls-remote origin failed -- cannot check whether v${VERSION} on origin matches the local tag. Fix remote access and re-run."
 if [ -n "$ORIGIN_TAG_SHA" ]; then
   LOCAL_TAG_SHA=$(git rev-parse "v${VERSION}")
   if [ "$ORIGIN_TAG_SHA" != "$LOCAL_TAG_SHA" ]; then

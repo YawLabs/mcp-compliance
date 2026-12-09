@@ -361,4 +361,12 @@ describe("release.sh MCP Registry calls", () => {
       rmSync(dir, { recursive: true, force: true });
     }
   });
+
+  // Under pipefail a failed ls-remote ended the run through the ERR trap with
+  // no reason given; swallowing it instead would skip the tag-drift check.
+  it("stops with a reason when the tag-drift ls-remote fails", () => {
+    expect(releaseSh).toMatch(
+      /^ORIGIN_TAG_SHA=\$\(git ls-remote [^\n]*\) \\\n {2}\|\| fail "git ls-remote origin failed/m,
+    );
+  });
 });
