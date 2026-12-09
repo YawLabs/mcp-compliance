@@ -124,10 +124,62 @@ describe("release.sh MCP Registry calls", () => {
     expect(releaseSh).not.toMatch(/=\$\(gh auth token/);
     expect(releaseSh).not.toMatch(/MCP_REGISTRY_TOKEN:=/);
     expect(releaseSh).not.toMatch(/^\s*MCP_REGISTRY_TOKEN=/m);
-    // Every PAT login, first and on retry, uses the checked token.
-    const logins = [...releaseSh.matchAll(/"\$MP" login github [^\n]*/g)].map((m) => m[0]);
+    // Every PAT login, first and on retry, uses the checked token -- through
+    // the environment, never on argv.
+    const logins = releaseSh
+      .split("\n")
+      .filter((line) => !line.trimStart().startsWith("#") && /"\$MP" login\b/.test(line));
     expect(logins.length).toBe(2);
-    for (const login of logins) expect(login).toMatch(/login github -token "\$MCP_REGISTRY_LOGIN_TOKEN"/);
+    for (const login of logins) {
+      expect(login).toMatch(
+        /^ +MCP_GITHUB_TOKEN="\$MCP_REGISTRY_LOGIN_TOKEN" mcp_bounded "\$MP" login github >\/dev\/null \\$/,
+      );
+    }
+    expect(releaseSh).not.toMatch(/^[^#\n]*"\$MP" login[^\n]*-token/m);
+    expect(releaseSh).not.toMatch(/^\s*export MCP_GITHUB_TOKEN/m);
+  });
+
+  // The login lines themselves, run in bash with a stand-in mcp-publisher
+  // that reports what it was given: the token reaches it through
+  // MCP_GITHUB_TOKEN, is absent from argv, and nothing prints it.
+  it("each login hands mcp-publisher the token in MCP_GITHUB_TOKEN, not argv, and prints nothing of it", () => {
+    const secret = `ghp_${"Z1y2X3w4V5".repeat(3)}qq`;
+    const dir = mkdtempSync(join(tmpdir(), "mcp-compliance-login-"));
+    try {
+      const fake = join(dir, "fake-mcp-publisher").replace(/\\/g, "/");
+      const report = join(dir, "report").replace(/\\/g, "/");
+      const logins = releaseSh
+        .split("\n")
+        .filter((line) => !line.trimStart().startsWith("#") && /"\$MP" login\b/.test(line))
+        .map((line) => line.replace(/ >\/dev\/null \\$/, "").trim());
+      expect(logins.length).toBe(2);
+      for (const login of logins) {
+        const script = [
+          'warn() { echo "$1"; }',
+          shellFunction(releaseSh, "mcp_timeout_setup"),
+          shellFunction(releaseSh, "mcp_bounded"),
+          `printf '%s\\n' '#!/bin/bash' 'printf "argv=%s\\n" "$*" > "${report}"' 'printf "env=%s\\n" "\${MCP_GITHUB_TOKEN:-}" >> "${report}"' > "${fake}"`,
+          `chmod +x "${fake}"`,
+          `MP="${fake}"`,
+          "MCP_TIMEOUT_READY=",
+          `${login} >/dev/null`,
+          'echo "after=${MCP_GITHUB_TOKEN:-unset}"',
+        ].join("\n");
+        const result = spawnSync("bash", ["-c", script], {
+          encoding: "utf-8",
+          env: { ...process.env, MCP_REGISTRY_LOGIN_TOKEN: secret, MCP_GITHUB_TOKEN: "" },
+        });
+        expect(result.status).toBe(0);
+        const seen = readFileSync(report, "utf8");
+        expect(seen).toContain("argv=login github\n");
+        expect(seen).toContain(`env=${secret}\n`);
+        expect(seen.split("\n")[0]).not.toContain(secret);
+        expect(result.stdout).toBe("after=unset\n");
+        expect(result.stderr).not.toContain(secret);
+      }
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 
   // The check is behavioural, run in bash: a `ghp_*` glob accepted a bare
