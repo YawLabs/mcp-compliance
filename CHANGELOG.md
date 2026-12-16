@@ -9,6 +9,22 @@ out explicitly here.
 
 ## [Unreleased]
 
+### Changed
+- **The oam floor moves from 0.23.1 to 0.25.0, the latest oam release.**
+  `OAM_MIN` in `bin/mcp-compliance.mjs` is now `[0, 25, 0]`, and the launcher
+  header, the README Runtime table and the launcher suite (`expect(floor)`,
+  the remedy line, the at-floor and below-floor host fixtures) name 0.25.0;
+  an oam from 0.23.1 to 0.24.x is now passed over like any older one. oam 0.25.0
+  is a package-manager release: every change between 0.24.0 and 0.25.0 sits in
+  the `oam` package commands (`add` / `install` / `update`, lockfile, registry
+  client, `.npmrc`) and the `oam_pkg` / `oam_explain` code. `oam run`,
+  `oam compile`, `oam check`, the node-flag tables and `oam self-update` are
+  unchanged, which is the whole surface this launcher and CLI use, so nothing
+  in the launcher or the CLI worked around anything 0.25.0 changed and no code
+  changes come with the floor. Verified on the installed oam 0.25.0 through the
+  launcher (`MCP_COMPLIANCE_RUNTIME=oam` handshake and stdio runs) and the
+  HTTP `oam-runtime.integration.test.ts` comparison.
+
 ## [0.21.6] — 2026-12-09
 
 ### Changed
