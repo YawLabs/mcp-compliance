@@ -1,0 +1,28 @@
+{
+  // Declaration emit for the published package.
+  //
+  // tsup's own `dts` step cannot run here. Measured on tsup 8.5.1 with
+  // typescript 7.1.2 (2026-12-20): `dts: true` dies inside the bundled
+  // rollup-plugin-dts@6.1.1 (built against TypeScript 5.x) with
+  //   TypeError: Cannot read properties of undefined (reading 'useCaseSensitiveFileNames')
+  // because TypeScript 7's root export no longer carries the compiler API.
+  // `tsc` itself emits the declarations instead -- the same shape ssh-mcp,
+  // caddy-mcp, ansible-mcp and fetch-mcp use on TS 7.
+  //
+  // This config exists only to narrow `include` to the shipped sources. The
+  // root tsconfig covers `src` wholesale, which is right for typechecking but
+  // would publish declarations for every test file into dist/.
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "noEmit": false,
+    "emitDeclarationOnly": true,
+    "declaration": true,
+    // No declaration maps in the published package: they point back at src/*.ts,
+    // which `files` does not ship, so every map would dangle for consumers.
+    "declarationMap": false,
+    "sourceMap": false,
+    "outDir": "dist"
+  },
+  "include": ["src"],
+  "exclude": ["node_modules", "dist", "src/tests", "src/**/*.test.ts"]
+}

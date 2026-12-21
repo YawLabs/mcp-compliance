@@ -1,8 +1,10 @@
 {
   "compilerOptions": {
-    // tsup's DTS bundler injects a (now-deprecated) `baseUrl`, which TS 6
-    // flags as TS5101. Silence it the compiler-sanctioned way until TS 7
-    // removes the option (and tsup stops injecting it).
+    // tsup's DTS bundler used to inject a `baseUrl`, which TS 6 flagged as
+    // TS5101; tsup's `dts` step is now off (tsconfig.build.json emits the
+    // declarations via tsc), so nothing injects it any more. TS 7.1.2 still
+    // accepts this option silently (measured: tsc --noEmit exits 0 with no
+    // diagnostics); kept so a tsc --noEmit under TS 6 stays quiet too.
     "ignoreDeprecations": "6.0",
     "target": "ES2022",
     "module": "ESNext",
