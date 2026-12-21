@@ -9,6 +9,40 @@ out explicitly here.
 
 ## [Unreleased]
 
+### Changed
+- **The oam floor moves from 0.25.0 to 0.27.0, the latest oam release.**
+  `OAM_MIN` in `bin/mcp-compliance.mjs` is now `[0, 27, 0]`, and the launcher
+  header, the README Runtime table and the launcher suite (`expect(floor)`,
+  the remedy line, the at-floor and below-floor host fixtures) name 0.27.0;
+  an oam from 0.25.0 to 0.26.x is now passed over like any older one. oam 0.27.0
+  is a package-manager and runtime-fidelity release: the lifecycle-script trust
+  flags (`oam install`/`add`/`update`, which this tool never runs), `child.unref()`/`ref()`
+  actually working, `detached: true` starting a new POSIX session, and
+  `windowsVerbatimArguments` honored on non-shell Windows spawns. What this
+  tool actually calls is unchanged: `src/transport/stdio.ts` spawns the target
+  with `shell: isWindows` (a shell spawn on Windows, so the verbatim fix does
+  not touch it; `shell: false` on POSIX with no `detached`), uses `windowsHide: true`,
+  and never calls `unref()`/`ref()`. `oam run`, `oam compile` and `oam check`
+  behave as before. Verified on the installed oam 0.27.0 (aarch64-pc-windows-msvc,
+  `oam --version` -> "oam 0.27.0"): `oam run dist/index.js -- mcp` completes the
+  MCP handshake listing both tools (`mcp_compliance_test`, `mcp_compliance_explain`),
+  `mcp_compliance_explain` served under oam, and the HTTP
+  `oam-runtime.integration.test.ts` comparison passes on it (`the CLI on a real
+  oam (oam 0.27.0)` both cases green); `oam check .` reports clean and writes
+  nothing into the working tree.
+- **TypeScript moves from ^6.0.3 to ^7.1.2.** `tsc --noEmit` is clean; TS 7.1.2
+  accepts the existing `ignoreDeprecations: "6.0"` silently (measured: exit 0, no
+  diagnostics). TypeScript 7 no longer ships the classic in-process compiler API
+  that tsup's `dts` step (its bundled rollup-plugin-dts@6.1.1) requires: `tsup`
+  crashed with `TypeError: Cannot read properties of undefined (reading
+  'useCaseSensitiveFileNames')`. Declarations now come from `tsc -p
+  tsconfig.build.json` (emit-only, tests excluded) in the `build` script and
+  `tsup.config.ts` sets `dts: false` -- the same shape ssh-mcp, caddy-mcp,
+  ansible-mcp and fetch-mcp use on TS 7. The JS bundles are unchanged;
+  `dist/runner.d.ts` and `dist/mcp/server.d.ts` still emit (per-file instead of
+  bundled). `npm run lint:fix` 110 files, no fixes; `npm run build` exit 0;
+  `npm test` 2518 passed, 2 skipped (60 files).
+
 ## [0.21.7] — 2026-12-16
 
 ### Changed
