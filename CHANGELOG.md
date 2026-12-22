@@ -9,6 +9,34 @@ out explicitly here.
 
 ## [Unreleased]
 
+### Changed
+- **The oam floor moves from 0.27.0 to 0.28.0, the latest oam release.**
+  `OAM_MIN` in `bin/mcp-compliance.mjs` is now `[0, 28, 0]`, and the launcher
+  header, the README Runtime table and the launcher suite (`expect(floor)`,
+  the remedy line, the at-floor and below-floor host fixtures, the diagnostic
+  regexes) name 0.28.0; an oam from 0.27.0 to 0.27.x is now passed over like
+  any older one. oam 0.28.0 is a runtime and package-manager release:
+  `process.execArgv`/`process._eval` eval flags, `Hash#update` detached views,
+  single-read `windowsVerbatimArguments`, writing `fs.open` layout-memo
+  invalidation, the code-cache sweep keeping the newest blob, an O(1) HTTP
+  pool idle reaper and proven-origin `FRESH_GATE` rework, `oam update` skipping
+  missing optional peers, `oam install` pruning extraneous lockfile entries,
+  `OAM_TRUST_FILE` missing -> `OAM-PKG0007`, with the hostable node-flag tables
+  byte-identical to 0.27.0. Nothing in this repo uses any of those surfaces
+  (`src/transport/stdio.ts` spawns the target with `shell: isWindows`,
+  `windowsHide: true`, no `detached`, and never calls `unref()`/`ref()`), so
+  no code change was needed. Verified on the installed oam 0.28.0 (aarch64,
+  `oam --version` -> "oam 0.28.0"): `oam run dist/index.js` completes the MCP
+  handshake listing both tools (`mcp_compliance_test`, `mcp_compliance_explain`),
+  and the `oam-runtime.integration.test.ts` HTTP comparison lane passes on it
+  (`the CLI on a real oam (oam 0.28.0)` 2/2).
+- **TypeScript stays ^7.1.2 (7.1.2 installed).** Re-verified: `tsc --noEmit`
+  clean, `npm run build` exit 0, `npm run lint:fix` 110 files no fixes, offline
+  floor checker no drift, `npm test` 2518 passed, 2 skipped (60 files; the five
+  timing-sensitive suites -- timeout, modern-posthoc, modern-r82-lifecycle,
+  modern-stdio-restart, release-sh -- timed out under full parallel load and
+  pass 172/172 when re-run on their own).
+
 ## [0.21.8] — 2026-12-21
 
 ### Changed
