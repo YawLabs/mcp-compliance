@@ -9,6 +9,8 @@ out explicitly here.
 
 ## [Unreleased]
 
+## [0.21.9] — 2026-12-21
+
 ### Changed
 - **The oam floor moves from 0.27.0 to 0.28.0, the latest oam release.**
   `OAM_MIN` in `bin/mcp-compliance.mjs` is now `[0, 28, 0]`, and the launcher
