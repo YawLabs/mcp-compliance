@@ -19,7 +19,7 @@ out explicitly here.
   `process.execArgv`/`process._eval` eval flags, `Hash#update` detached views,
   single-read `windowsVerbatimArguments`, writing `fs.open` layout-memo
   invalidation, the code-cache sweep keeping the newest blob, an O(1) HTTP
-  pool idle reaper and proven-origin `FRESH_GATE` rework, `oam update` skipping
+  pool idle reaper, `oam update` skipping
   missing optional peers, `oam install` pruning extraneous lockfile entries,
   `OAM_TRUST_FILE` missing -> `OAM-PKG0007`, with the hostable node-flag tables
   byte-identical to 0.27.0. Nothing in this repo uses any of those surfaces
