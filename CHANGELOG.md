@@ -9,6 +9,17 @@ out explicitly here.
 
 ## [Unreleased]
 
+### Changed
+- **The oam floor is now 0.29.0** (`OAM_MIN` in `bin/mcp-compliance.mjs`), the
+  latest oam release. 0.29.0 changes no runtime behavior: the v0.28.0..v0.29.0
+  diff is conformance-harness only (`xtask/` -- the #546 watchdog-probe
+  distinction and two HTTP/2 GOAWAY cases), with every `crates/` runtime file
+  byte-identical between the tags (measured on the local oam checkout), so
+  nothing in the launcher calls anything new. Verified on the installed oam
+  0.29.0 (`oam --version` -> "oam 0.29.0") hosted as `oam run dist/index.js`:
+  a full MCP handshake, typecheck clean, suite green. 0.28.0 and older are now
+  below the floor and passed over.
+
 ## [0.21.9] — 2026-12-21
 
 ### Changed
